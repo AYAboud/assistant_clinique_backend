@@ -12,71 +12,100 @@ import java.util.Optional;
 @Repository
 public interface PatientRepository extends JpaRepository<Patient, Long> {
 
-    // -------------------------------
+    // ===============================
     // BASIC SEARCH
-    // -------------------------------
+    // ===============================
 
     Optional<Patient> findByEmail(String email);
 
     boolean existsByEmail(String email);
 
     List<Patient> findByFirstNameContainingIgnoreCaseOrLastNameContainingIgnoreCase(
-            String firstName, String lastName
+            String firstName,
+            String lastName
     );
 
     List<Patient> findByAgeBetween(Integer minAge, Integer maxAge);
 
     List<Patient> findByMaladieContainingIgnoreCase(String maladie);
 
-    // -------------------------------
-    // SYMPTOMS SEARCH
-    // -------------------------------
+    // ===============================
+    // IDENTITY / CONTACT
+    // ===============================
 
-    @Query("SELECT p FROM Patient p JOIN p.symptoms s WHERE LOWER(s) = LOWER(:symptom)")
+    List<Patient> findByFirstNameContainingIgnoreCase(String firstName);
+
+    List<Patient> findByLastNameContainingIgnoreCase(String lastName);
+
+    List<Patient> findByPhoneContaining(String phone);
+
+    // ===============================
+    // SYMPTOMS (LIST)
+    // ===============================
+
+    @Query("SELECT DISTINCT p FROM Patient p JOIN p.symptoms s WHERE LOWER(s) = LOWER(:symptom)")
     List<Patient> findBySymptom(@Param("symptom") String symptom);
 
     @Query("SELECT p FROM Patient p WHERE SIZE(p.symptoms) > 0")
     List<Patient> findPatientsWithSymptoms();
 
-    // -------------------------------
-    // ADVANCED FIELD SEARCH
-    // -------------------------------
+    // ===============================
+    // MEDICAL FIELDS
+    // ===============================
 
-    @Query("SELECT p FROM Patient p WHERE p.severity = :severity")
-    List<Patient> findBySeverity(@Param("severity") Integer severity);
+    List<Patient> findBySeverity(Integer severity);
 
-    @Query("SELECT p FROM Patient p WHERE p.severity BETWEEN :min AND :max")
-    List<Patient> findBySeverityRange(
-            @Param("min") Integer min,
-            @Param("max") Integer max
-    );
+    List<Patient> findBySeverityBetween(Integer min, Integer max);
 
-    @Query("SELECT p FROM Patient p WHERE p.durationDays >= :days")
-    List<Patient> findByDurationGreaterThan(@Param("days") Integer days);
+    List<Patient> findByDurationDaysGreaterThanEqual(Integer days);
 
-    @Query("SELECT p FROM Patient p WHERE p.hospitalizationsLastYear > 0")
-    List<Patient> findPatientsWithHospitalizations();
+    List<Patient> findByHospitalizationsLastYearGreaterThan(Integer count);
 
-    @Query("SELECT p FROM Patient p WHERE p.functionalScore <= :maxScore")
-    List<Patient> findByFunctionalScoreBelow(@Param("maxScore") Integer maxScore);
+    List<Patient> findByFunctionalScoreLessThanEqual(Integer maxScore);
 
-    @Query("SELECT p FROM Patient p WHERE p.bmi BETWEEN :min AND :max")
-    List<Patient> findByBmiRange(
-            @Param("min") Double min,
-            @Param("max") Double max
-    );
+    List<Patient> findByFunctionalScoreBetween(Integer min, Integer max);
 
-    // -------------------------------
-    // TEXTUAL SYMPTOMS SEARCH
-    // -------------------------------
+    List<Patient> findByBmiBetween(Double min, Double max);
 
-    @Query("SELECT p FROM Patient p WHERE LOWER(p.symptomsDescription) LIKE LOWER(CONCAT('%', :keyword, '%'))")
+    // ===============================
+    // TEXTUAL SYMPTOMS DESCRIPTION
+    // ===============================
+
+    @Query("""
+           SELECT p
+           FROM Patient p
+           WHERE LOWER(p.symptomsDescription)
+           LIKE LOWER(CONCAT('%', :keyword, '%'))
+           """)
     List<Patient> searchBySymptomsDescription(@Param("keyword") String keyword);
 
-    // -------------------------------
+    // ===============================
     // MALADIE
-    // -------------------------------
+    // ===============================
 
-    @Query("SELECT p FROM Patient p WHERE p.maladie IS NOT NULL AND p.maladie <> ''")
+    @Query("""
+           SELECT p
+           FROM Patient p
+           WHERE p.maladie IS NOT NULL
+             AND p.maladie <> ''
+           """)
     List<Patient> findPatientsWithMaladie();
+
+    // ===============================
+    // COMBINED / ADVANCED SEARCH
+    // ===============================
+
+    @Query("""
+           SELECT p FROM Patient p
+           WHERE (:severity IS NULL OR p.severity = :severity)
+             AND (:minAge IS NULL OR p.age >= :minAge)
+             AND (:maxAge IS NULL OR p.age <= :maxAge)
+             AND (:maladie IS NULL OR LOWER(p.maladie) LIKE LOWER(CONCAT('%', :maladie, '%')))
+           """)
+    List<Patient> advancedSearch(
+            @Param("severity") Integer severity,
+            @Param("minAge") Integer minAge,
+            @Param("maxAge") Integer maxAge,
+            @Param("maladie") String maladie
+    );
 }

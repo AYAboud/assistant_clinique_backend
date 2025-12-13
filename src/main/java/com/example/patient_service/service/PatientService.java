@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -52,27 +53,23 @@ public class PatientService {
             throw new RuntimeException("Email already exists: " + patient.getEmail());
         }
 
-        // Initialiser la liste des symptômes si elle est null
         if (patient.getSymptoms() == null) {
-            patient.setSymptoms(new java.util.ArrayList<>());
+            patient.setSymptoms(new ArrayList<>());
         }
 
         return patientRepository.save(patient);
     }
 
-    /** ====================== UPDATE ====================== **/
+    /** ====================== UPDATE (PUT – objet complet) ====================== **/
 
     @Transactional
     public Patient update(Long id, Patient patient) {
 
-        Patient existing = patientRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Patient not found with id: " + id));
+        Patient existing = getById(id);
 
-        // Empêcher d’utiliser un email déjà pris par quelqu'un d'autre
         if (patient.getEmail() != null &&
                 !patient.getEmail().equals(existing.getEmail()) &&
                 patientRepository.existsByEmail(patient.getEmail())) {
-
             throw new RuntimeException("Email already exists: " + patient.getEmail());
         }
 
@@ -82,7 +79,21 @@ public class PatientService {
         existing.setPhone(patient.getPhone());
         existing.setEmail(patient.getEmail());
         existing.setMaladie(patient.getMaladie());
-        existing.setSymptoms(patient.getSymptoms());
+
+        // Champs médicaux
+        existing.setSeverity(patient.getSeverity());
+        existing.setDurationDays(patient.getDurationDays());
+        existing.setHospitalizationsLastYear(patient.getHospitalizationsLastYear());
+        existing.setFunctionalScore(patient.getFunctionalScore());
+        existing.setBmi(patient.getBmi());
+        existing.setSymptomsDescription(patient.getSymptomsDescription());
+
+        // Symptômes
+        if (patient.getSymptoms() != null) {
+            existing.setSymptoms(patient.getSymptoms());
+        } else {
+            existing.setSymptoms(new ArrayList<>());
+        }
 
         return patientRepository.save(existing);
     }
@@ -97,7 +108,7 @@ public class PatientService {
     @Transactional
     public Patient setSymptoms(Long id, List<String> symptoms) {
         Patient patient = getById(id);
-        patient.setSymptoms(symptoms);
+        patient.setSymptoms(symptoms != null ? symptoms : new ArrayList<>());
         return patientRepository.save(patient);
     }
 
@@ -106,7 +117,7 @@ public class PatientService {
         Patient patient = getById(id);
 
         if (patient.getSymptoms() == null) {
-            patient.setSymptoms(new java.util.ArrayList<>());
+            patient.setSymptoms(new ArrayList<>());
         }
 
         if (!patient.getSymptoms().contains(symptom)) {
